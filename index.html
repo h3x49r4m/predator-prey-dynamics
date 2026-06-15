@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Predator-Prey: Stable Optimized Version | No Freezing</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+    <style>
+        * { user-select: none; }
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+        .ui-panel {
+            position: absolute;
+            z-index: 150;
+            background: rgba(8, 12, 28, 0.92);
+            backdrop-filter: blur(14px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 200, 100, 0.45);
+            pointer-events: auto;
+        }
+        .eq-panel {
+            top: 20px;
+            left: 20px;
+            padding: 12px 18px;
+            max-width: 320px;
+        }
+        .eq-panel h2 {
+            margin: 0 0 8px 0;
+            font-size: 1rem;
+            color: #ffdd99;
+            border-left: 3px solid #ffaa44;
+            padding-left: 10px;
+        }
+        .eq-card {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            padding: 8px 12px;
+            margin: 8px 0;
+            text-align: center;
+        }
+        .eq-label { font-size: 0.65rem; letter-spacing: 2px; color: #ddccaa; margin-bottom: 4px; }
+        .katex { font-size: 1rem !important; color: #fff5e0 !important; }
+        .control-panel {
+            top: 20px;
+            right: 20px;
+            width: 270px;
+            padding: 12px 16px;
+        }
+        .control-panel h3 { margin: 0 0 10px 0; font-size: 0.9rem; color: #ffcc88; text-align: center; }
+        .slider-group { margin-bottom: 12px; }
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: #eee;
+            margin-bottom: 4px;
+        }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            background: #2a2a4a;
+            height: 4px;
+            border-radius: 5px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffaa44;
+            cursor: pointer;
+        }
+        .param-value { color: #ffaa66; font-weight: bold; background: rgba(0,0,0,0.5); padding: 0 4px; border-radius: 12px; font-size: 0.7rem; }
+        .button-group { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .action-btn {
+            flex: 1;
+            background: rgba(255, 170, 68, 0.2);
+            border: 1px solid #ffaa66;
+            color: #ffddbb;
+            padding: 6px 0;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 0.7rem;
+            text-align: center;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .action-btn:hover { background: rgba(255, 170, 68, 0.5); transform: scale(0.98); }
+        .primary-btn { background: rgba(80, 180, 80, 0.35); border-color: #88ff88; color: #ccffcc; }
+        .danger-btn { background: rgba(200, 80, 80, 0.35); border-color: #ff8888; color: #ffcccc; }
+        .camera-btn { background: rgba(100, 150, 255, 0.35); border-color: #88aaff; color: #ccddff; }
+        .status-indicator {
+            text-align: center;
+            margin-top: 10px;
+            padding: 4px;
+            border-radius: 20px;
+            background: rgba(0,0,0,0.5);
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .status-running { color: #88ff88; border-left: 3px solid #88ff88; }
+        .status-paused { color: #ffaa66; border-left: 3px solid #ffaa66; }
+        .status-stopped { color: #ff8888; border-left: 3px solid #ff8888; }
+        #stats {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: bold;
+            color: white;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .chart-panel {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            width: 280px;
+            background: rgba(8, 12, 28, 0.94);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 200, 100, 0.4);
+            z-index: 100;
+        }
+        .chart-panel h3 { margin: 0 0 6px 0; font-size: 11px; text-align: center; color: #f5e6d3; }
+        canvas#popChart { width: 100%; height: auto; background: rgba(0,0,0,0.4); border-radius: 10px; }
+        .legend-note { display: flex; justify-content: center; gap: 12px; margin-top: 5px; font-size: 8px; color: #ddd; }
+        .legend-color { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 3px; }
+        .controls-note {
+            position: absolute;
+            top: 16px;
+            right: 310px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 9px;
+            color: #ccc;
+            pointer-events: none;
+        }
+        @media (max-width: 800px) {
+            .control-panel { width: 240px; padding: 8px; top: 8px; right: 8px; }
+            .eq-panel { max-width: 220px; padding: 8px 12px; top: 8px; left: 8px; }
+            .chart-panel { width: 240px; padding: 6px; bottom: 8px; right: 8px; }
+            .controls-note { right: 260px; top: 8px; font-size: 7px; }
+            .katex { font-size: 0.8rem !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ui-panel eq-panel">
+        <h2>🦌🐺 Lotka-Volterra</h2>
+        <div class="eq-card"><div class="eq-label">PREY (Rabbits)</div><div id="prey-eqn"></div></div>
+        <div class="eq-card"><div class="eq-label">PREDATOR (Wolves)</div><div id="pred-eqn"></div></div>
+        <div style="display: flex; justify-content: center; gap: 16px; margin-top: 6px; font-size: 9px;">
+            <span style="color:#ffaa44;">🟠 Golden Rabbits</span>
+            <span style="color:#a0a0c0;">⚪ Gray Wolves</span>
+        </div>
+    </div>
+
+    <div class="ui-panel control-panel">
+        <h3>⚙️ PARAMETERS & CONTROLS</h3>
+        <div class="slider-group"><label>α (prey birth) <span id="alphaVal" class="param-value">0.52</span></label><input type="range" id="alphaSlider" min="0.2" max="0.9" step="0.005" value="0.52"></div>
+        <div class="slider-group"><label>β (predation) <span id="betaVal" class="param-value">0.025</span></label><input type="range" id="betaSlider" min="0.008" max="0.06" step="0.001" value="0.025"></div>
+        <div class="slider-group"><label>δ (pred. efficiency) <span id="deltaVal" class="param-value">0.019</span></label><input type="range" id="deltaSlider" min="0.008" max="0.045" step="0.001" value="0.019"></div>
+        <div class="slider-group"><label>γ (pred. death) <span id="gammaVal" class="param-value">0.44</span></label><input type="range" id="gammaSlider" min="0.2" max="0.75" step="0.005" value="0.44"></div>
+        
+        <div class="button-group">
+            <div class="action-btn primary-btn" id="playPauseBtn">⏸ PAUSE</div>
+            <div class="action-btn danger-btn" id="stopRestartBtn">⏹ STOP</div>
+        </div>
+        <div class="button-group">
+            <div class="action-btn camera-btn" id="resetCameraBtn">🎥 RESET CAMERA</div>
+            <div class="action-btn" id="applyParamsBtn">⚡ APPLY</div>
+        </div>
+        <div class="status-indicator status-running" id="simStatus">🟢 RUNNING</div>
+    </div>
+
+    <div id="stats">🟠 Prey: <span id="preyCount">0</span> &nbsp;|&nbsp; ⚪ Predators: <span id="predCount">0</span><br>📈 Phase: <span id="phaseIndicator">Oscillating</span></div>
+    <div class="chart-panel"><h3>📊 POPULATION</h3><canvas id="popChart" width="400" height="200" style="width:100%; height:auto; max-height:160px;"></canvas><div class="legend-note"><span><span class="legend-color" style="background:#ffaa44;"></span> Prey</span><span><span class="legend-color" style="background:#a0a0c0;"></span> Predator</span></div></div>
+    <div class="controls-note">🖱️ Drag to rotate | Scroll to zoom</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- LaTeX ---
+        function renderEquations() {
+            if (typeof katex === 'undefined') { setTimeout(renderEquations, 150); return; }
+            try {
+                katex.render('\\frac{dP}{dt} = \\alpha P - \\beta P Q', document.getElementById('prey-eqn'), { displayMode: true });
+                katex.render('\\frac{dQ}{dt} = \\delta P Q - \\gamma Q', document.getElementById('pred-eqn'), { displayMode: true });
+            } catch(e) {}
+        }
+
+        // --- Three.js Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.01);
+        
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 120);
+        const defaultCameraPos = new THREE.Vector3(18, 10, 22);
+        const defaultTarget = new THREE.Vector3(0, 1.5, 0);
+        camera.position.copy(defaultCameraPos);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.zoomSpeed = 1.0;
+        controls.rotateSpeed = 1.0;
+        controls.target.copy(defaultTarget);
+        
+        function resetCamera() {
+            camera.position.copy(defaultCameraPos);
+            controls.target.copy(defaultTarget);
+            controls.update();
+        }
+        
+        // --- Simple Terrain (static, no per-frame updates) ---
+        const terrainGeometry = new THREE.PlaneGeometry(42, 42, 40, 40);
+        terrainGeometry.rotateX(-Math.PI / 2);
+        const positions = terrainGeometry.attributes.position.array;
+        const heightMap = new Map();
+        for (let i = 0; i < positions.length; i += 3) {
+            const x = positions[i];
+            const z = positions[i+2];
+            const y = Math.sin(x * 0.35) * 0.4 + Math.cos(z * 0.35) * 0.4 + Math.sin(x * 0.8 + z * 0.7) * 0.15;
+            positions[i+1] = y - 0.2;
+            // Store height for fast lookup
+            const key = Math.round(x * 2) + ',' + Math.round(z * 2);
+            heightMap.set(key, y - 0.2);
+        }
+        terrainGeometry.computeVertexNormals();
+        const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({ color: 0x6aab4a, roughness: 0.8 }));
+        terrain.receiveShadow = true;
+        terrain.castShadow = true;
+        scene.add(terrain);
+        
+        function getTerrainHeight(x, z) {
+            // Approximate height from terrain
+            const ix = Math.floor(x);
+            const iz = Math.floor(z);
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    const key = (ix + i) + ',' + (iz + j);
+                    if (heightMap.has(key)) return heightMap.get(key);
+                }
+            }
+            return -0.15;
+        }
+        
+        // Simple water
+        const water = new THREE.Mesh(new THREE.CircleGeometry(3.5, 8), new THREE.MeshStandardMaterial({ color: 0x3a8cba, roughness: 0.4, metalness: 0.7, transparent: true, opacity: 0.8 }));
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(-6, -0.1, 5);
+        water.receiveShadow = true;
+        scene.add(water);
+        
+        // Trees (static)
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x4cae3a });
+        const treePositions = [[-10,-7], [-8,-9], [-11,-5], [9,-8], [10,-6], [-9,8], [-7,9], [8,8], [6,-11], [-6,11]];
+        treePositions.forEach(([x, z]) => {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 5), trunkMat);
+            trunk.position.y = 0.5;
+            trunk.castShadow = true;
+            const foliage = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.9, 5), foliageMat);
+            foliage.position.y = 1.1;
+            foliage.castShadow = true;
+            group.add(trunk, foliage);
+            let y = getTerrainHeight(x, z);
+            group.position.set(x, y, z);
+            scene.add(group);
+        });
+        
+        // Ambient & Sun
+        scene.add(new THREE.AmbientLight(0x7c8c9c, 0.6));
+        const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.0);
+        sunLight.position.set(12, 18, 4);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        scene.add(sunLight);
+        
+        // --- Animal Meshes (reused, not recreated) ---
+        // Pre-define geometries
+        const rabbitGeom = {
+            body: new THREE.SphereGeometry(0.42, 10, 10),
+            head: new THREE.SphereGeometry(0.36, 8, 8),
+            ear: new THREE.CylinderGeometry(0.16, 0.2, 0.8, 4),
+            eye: new THREE.SphereGeometry(0.07, 6, 6),
+            nose: new THREE.SphereGeometry(0.06, 5, 5),
+            tail: new THREE.SphereGeometry(0.1, 4, 4),
+            leg: new THREE.CylinderGeometry(0.11, 0.13, 0.32, 4)
+        };
+        
+        const wolfGeom = {
+            body: new THREE.SphereGeometry(0.42, 10, 10),
+            head: new THREE.SphereGeometry(0.36, 8, 8),
+            snout: new THREE.CylinderGeometry(0.2, 0.22, 0.5, 4),
+            ear: new THREE.ConeGeometry(0.22, 0.55, 4),
+            eye: new THREE.SphereGeometry(0.07, 6, 6),
+            nose: new THREE.SphereGeometry(0.08, 5, 5),
+            tail: new THREE.CylinderGeometry(0.11, 0.06, 0.48, 4),
+            leg: new THREE.CylinderGeometry(0.13, 0.15, 0.4, 4)
+        };
+        
+        const rabbitMaterials = {
+            fur: new THREE.MeshStandardMaterial({ color: 0xE8A735, roughness: 0.35 }),
+            ear: new THREE.MeshStandardMaterial({ color: 0xD48C2A }),
+            innerEar: new THREE.MeshStandardMaterial({ color: 0xFFB366 }),
+            eye: new THREE.MeshStandardMaterial({ color: 0x1a1a1a }),
+            nose: new THREE.MeshStandardMaterial({ color: 0xFF7777 }),
+            tail: new THREE.MeshStandardMaterial({ color: 0xF5F0E0 }),
+            leg: new THREE.MeshStandardMaterial({ color: 0xC07A2A })
+        };
+        
+        const wolfMaterials = {
+            fur: new THREE.MeshStandardMaterial({ color: 0x8E9EAB, roughness: 0.5, metalness: 0.15 }),
+            dark: new THREE.MeshStandardMaterial({ color: 0x5A6B7A, roughness: 0.55 }),
+            eye: new THREE.MeshStandardMaterial({ color: 0xCCAA55 }),
+            pupil: new THREE.MeshStandardMaterial({ color: 0x000000 }),
+            nose: new THREE.MeshStandardMaterial({ color: 0x2a2a2a }),
+            leg: new THREE.MeshStandardMaterial({ color: 0x6A7A8A })
+        };
+        
+        function createRabbit() {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(rabbitGeom.body, rabbitMaterials.fur);
+            body.scale.set(1.0, 0.8, 1.2);
+            body.castShadow = true;
+            group.add(body);
+            
+            const head = new THREE.Mesh(rabbitGeom.head, rabbitMaterials.fur);
+            head.position.set(0, 0.12, 0.58);
+            head.castShadow = true;
+            group.add(head);
+            
+            const leftEar = new THREE.Mesh(rabbitGeom.ear, rabbitMaterials.ear);
+            leftEar.position.set(-0.32, 0.48, 0.35);
+            leftEar.rotation.z = -0.2;
+            leftEar.scale.set(0.7, 1, 0.7);
+            const rightEar = new THREE.Mesh(rabbitGeom.ear, rabbitMaterials.ear);
+            rightEar.position.set(0.32, 0.48, 0.35);
+            rightEar.rotation.z = 0.2;
+            rightEar.scale.set(0.7, 1, 0.7);
+            group.add(leftEar, rightEar);
+            
+            const leftEye = new THREE.Mesh(rabbitGeom.eye, rabbitMaterials.eye);
+            leftEye.position.set(-0.15, 0.24, 0.85);
+            const rightEye = new THREE.Mesh(rabbitGeom.eye, rabbitMaterials.eye);
+            rightEye.position.set(0.15, 0.24, 0.85);
+            group.add(leftEye, rightEye);
+            
+            const nose = new THREE.Mesh(rabbitGeom.nose, rabbitMaterials.nose);
+            nose.position.set(0, 0.1, 0.95);
+            group.add(nose);
+            
+            const tail = new THREE.Mesh(rabbitGeom.tail, rabbitMaterials.tail);
+            tail.position.set(0, -0.1, -0.78);
+            group.add(tail);
+            
+            [[-0.3, -0.3, 0.45], [0.3, -0.3, 0.45], [-0.3, -0.3, -0.5], [0.3, -0.3, -0.5]].forEach(pos => {
+                const leg = new THREE.Mesh(rabbitGeom.leg, rabbitMaterials.leg);
+                leg.position.set(pos[0], pos[1], pos[2]);
+                leg.castShadow = true;
+                group.add(leg);
+            });
+            return group;
+        }
+        
+        function createWolf() {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(wolfGeom.body, wolfMaterials.fur);
+            body.scale.set(1.1, 0.75, 1.4);
+            body.castShadow = true;
+            group.add(body);
+            
+            const head = new THREE.Mesh(wolfGeom.head, wolfMaterials.fur);
+            head.position.set(0, 0.08, 0.78);
+            head.castShadow = true;
+            group.add(head);
+            
+            const snout = new THREE.Mesh(wolfGeom.snout, wolfMaterials.dark);
+            snout.position.set(0, -0.02, 1.05);
+            snout.rotation.x = 0.25;
+            group.add(snout);
+            
+            const leftEar = new THREE.Mesh(wolfGeom.ear, wolfMaterials.dark);
+            leftEar.position.set(-0.3, 0.42, 0.62);
+            const rightEar = new THREE.Mesh(wolfGeom.ear, wolfMaterials.dark);
+            rightEar.position.set(0.3, 0.42, 0.62);
+            group.add(leftEar, rightEar);
+            
+            const leftEye = new THREE.Mesh(wolfGeom.eye, wolfMaterials.eye);
+            leftEye.position.set(-0.16, 0.18, 1.0);
+            const rightEye = new THREE.Mesh(wolfGeom.eye, wolfMaterials.eye);
+            rightEye.position.set(0.16, 0.18, 1.0);
+            group.add(leftEye, rightEye);
+            
+            const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), wolfMaterials.pupil);
+            leftPupil.position.set(-0.16, 0.165, 1.06);
+            const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), wolfMaterials.pupil);
+            rightPupil.position.set(0.16, 0.165, 1.06);
+            group.add(leftPupil, rightPupil);
+            
+            const nose = new THREE.Mesh(wolfGeom.nose, wolfMaterials.nose);
+            nose.position.set(0, 0.0, 1.32);
+            group.add(nose);
+            
+            const tail = new THREE.Mesh(wolfGeom.tail, wolfMaterials.dark);
+            tail.position.set(0, -0.12, -0.98);
+            tail.rotation.x = 0.45;
+            group.add(tail);
+            
+            [[-0.36, -0.35, 0.6], [0.36, -0.35, 0.6], [-0.38, -0.35, -0.65], [0.38, -0.35, -0.65]].forEach(pos => {
+                const leg = new THREE.Mesh(wolfGeom.leg, wolfMaterials.leg);
+                leg.position.set(pos[0], pos[1], pos[2]);
+                leg.castShadow = true;
+                group.add(leg);
+            });
+            return group;
+        }
+        
+        // --- Simulation State (no continuous recreation) ---
+        let preyPopulation = 38.0, predPopulation = 9.0;
+        let alpha = 0.52, beta = 0.025, delta = 0.019, gamma = 0.44;
+        
+        let isSimulating = true;
+        let lastTimestamp = 0;
+        let simTime = 0;
+        let lastChartRecord = 0;
+        let timeData = [], preyData = [], predData = [];
+        let animTime = 0;
+        
+        // Animal arrays
+        let rabbitMeshes = [];
+        let wolfMeshes = [];
+        let currentRabbitCount = 0;
+        let currentWolfCount = 0;
+        
+        // Chart
+        const ctx = document.getElementById('popChart').getContext('2d');
+        let popChart = new Chart(ctx, {
+            type: 'line', data: { labels: [], datasets: [
+                { label: 'Prey', data: [], borderColor: '#E8A735', backgroundColor: 'rgba(232,167,53,0.1)', borderWidth: 2, pointRadius: 0, tension: 0.25, fill: true },
+                { label: 'Predators', data: [], borderColor: '#8E9EAB', backgroundColor: 'rgba(142,158,171,0.08)', borderWidth: 2, pointRadius: 0, tension: 0.25, fill: true }
+            ] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: '#e0e0e0', font: { size: 9 } } }, x: { ticks: { color: '#bbaa99', font: { size: 8 } } } } }
+        });
+        
+        function addChartData(prey, pred, t) {
+            timeData.push(t); preyData.push(prey); predData.push(pred);
+            if (timeData.length > 150) { timeData.shift(); preyData.shift(); predData.shift(); }
+            const latest = timeData[timeData.length-1];
+            popChart.data.labels = timeData.map(tm => (latest - tm).toFixed(0)+'s');
+            popChart.data.datasets[0].data = preyData;
+            popChart.data.datasets[1].data = predData;
+            popChart.update('none');
+        }
+        
+        let lastPreyVal = 38;
+        function updatePhaseUI() {
+            const el = document.getElementById('phaseIndicator');
+            const diff = preyPopulation - lastPreyVal;
+            if (diff > 1.5 && predPopulation < 22) el.innerHTML = '🌿 Prey Bloom';
+            else if (diff < -1.8) el.innerHTML = '⚠️ Prey Crash';
+            else if (predPopulation > 28 && preyPopulation < 25) el.innerHTML = '🐺 Wolf Peak';
+            else el.innerHTML = '🔄 Cyclic';
+            lastPreyVal = preyPopulation;
+        }
+        
+        // Efficient animal count update (add/remove only as needed)
+        function updateAnimalCounts() {
+            const targetRabbitCount = Math.floor(preyPopulation);
+            const targetWolfCount = Math.floor(predPopulation);
+            
+            // Add rabbits
+            while (rabbitMeshes.length < targetRabbitCount && rabbitMeshes.length < 60) {
+                const rabbit = createRabbit();
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 5 + Math.random() * 12;
+                const x = Math.cos(ang) * rad;
+                const z = Math.sin(ang) * rad;
+                rabbit.position.set(x, getTerrainHeight(x, z), z);
+                rabbit.userData = { targetX: x, targetZ: z, angleOffset: Math.random() * Math.PI * 2 };
+                scene.add(rabbit);
+                rabbitMeshes.push(rabbit);
+            }
+            // Remove rabbits
+            while (rabbitMeshes.length > targetRabbitCount && rabbitMeshes.length > 0) {
+                const rabbit = rabbitMeshes.pop();
+                scene.remove(rabbit);
+            }
+            
+            // Add wolves
+            while (wolfMeshes.length < targetWolfCount && wolfMeshes.length < 40) {
+                const wolf = createWolf();
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 4 + Math.random() * 13;
+                const x = Math.cos(ang) * rad;
+                const z = Math.sin(ang) * rad;
+                wolf.position.set(x, getTerrainHeight(x, z), z);
+                wolf.userData = { targetX: x, targetZ: z, angleOffset: Math.random() * Math.PI * 2 };
+                scene.add(wolf);
+                wolfMeshes.push(wolf);
+            }
+            // Remove wolves
+            while (wolfMeshes.length > targetWolfCount && wolfMeshes.length > 0) {
+                const wolf = wolfMeshes.pop();
+                scene.remove(wolf);
+            }
+        }
+        
+        function updateMovements(dt) {
+            animTime += dt;
+            // Move rabbits
+            rabbitMeshes.forEach((rabbit, idx) => {
+                const t = animTime * 0.8 + idx;
+                const targetX = Math.sin(t * 0.65) * 9;
+                const targetZ = Math.cos(t * 0.55) * 9;
+                rabbit.position.x += (targetX - rabbit.position.x) * 0.04;
+                rabbit.position.z += (targetZ - rabbit.position.z) * 0.04;
+                rabbit.position.x = Math.min(18, Math.max(-18, rabbit.position.x));
+                rabbit.position.z = Math.min(18, Math.max(-18, rabbit.position.z));
+                rabbit.position.y = getTerrainHeight(rabbit.position.x, rabbit.position.z);
+                rabbit.rotation.y = Math.sin(t * 2.5) * 0.6;
+            });
+            
+            // Move wolves
+            wolfMeshes.forEach((wolf, idx) => {
+                const t = animTime * 0.85 + idx;
+                const targetX = Math.sin(t * 0.7 + 1.2) * 8;
+                const targetZ = Math.cos(t * 0.6) * 8;
+                wolf.position.x += (targetX - wolf.position.x) * 0.04;
+                wolf.position.z += (targetZ - wolf.position.z) * 0.04;
+                wolf.position.x = Math.min(18, Math.max(-18, wolf.position.x));
+                wolf.position.z = Math.min(18, Math.max(-18, wolf.position.z));
+                wolf.position.y = getTerrainHeight(wolf.position.x, wolf.position.z);
+                wolf.rotation.y = Math.sin(t * 2.2) * 0.5;
+            });
+        }
+        
+        function updatePopulation(dt) {
+            if (dt > 0.04) dt = 0.04;
+            const dP = alpha * preyPopulation - beta * preyPopulation * predPopulation;
+            const dQ = delta * preyPopulation * predPopulation - gamma * predPopulation;
+            preyPopulation = Math.max(0.8, Math.min(60, preyPopulation + dP * dt));
+            predPopulation = Math.max(0.8, Math.min(45, predPopulation + dQ * dt));
+            
+            document.getElementById('preyCount').innerText = Math.floor(preyPopulation);
+            document.getElementById('predCount').innerText = Math.floor(predPopulation);
+            updatePhaseUI();
+            updateAnimalCounts();
+        }
+        
+        // Animation loop
+        let animFrameId;
+        function animate(now) {
+            if (!isSimulating) {
+                animFrameId = requestAnimationFrame(animate);
+                return;
+            }
+            if (lastTimestamp === 0) { lastTimestamp = now; animFrameId = requestAnimationFrame(animate); return; }
+            let dt = Math.min(0.033, (now - lastTimestamp) / 1000);
+            if (dt < 0.008) dt = 0.016;
+            lastTimestamp = now;
+            simTime += dt;
+            
+            updatePopulation(dt);
+            updateMovements(dt);
+            
+            if (simTime - lastChartRecord >= 0.4) {
+                addChartData(preyPopulation, predPopulation, simTime);
+                lastChartRecord = simTime;
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+            animFrameId = requestAnimationFrame(animate);
+        }
+        
+        function fullReset() {
+            preyPopulation = 38.0;
+            predPopulation = 9.0;
+            lastPreyVal = preyPopulation;
+            simTime = 0;
+            animTime = 0;
+            lastChartRecord = 0;
+            timeData = [];
+            preyData = [];
+            predData = [];
+            
+            // Clear and recreate animals
+            rabbitMeshes.forEach(r => scene.remove(r));
+            wolfMeshes.forEach(w => scene.remove(w));
+            rabbitMeshes = [];
+            wolfMeshes = [];
+            updateAnimalCounts();
+            
+            for (let i = 0; i < 8; i++) {
+                timeData.push(-i * 0.5);
+                preyData.push(preyPopulation);
+                predData.push(predPopulation);
+            }
+            addChartData(preyPopulation, predPopulation, 0);
+            document.getElementById('preyCount').innerText = Math.floor(preyPopulation);
+            document.getElementById('predCount').innerText = Math.floor(predPopulation);
+            updatePhaseUI();
+        }
+        
+        function startSim() { if (!isSimulating) { isSimulating = true; lastTimestamp = 0; updateStatusUI('running'); } }
+        function pauseSim() { if (isSimulating) { isSimulating = false; updateStatusUI('paused'); } }
+        function stopSim() { isSimulating = false; fullReset(); updateStatusUI('stopped'); }
+        
+        function updateStatusUI(state) {
+            const statusDiv = document.getElementById('simStatus');
+            const playBtn = document.getElementById('playPauseBtn');
+            if (state === 'running') {
+                statusDiv.innerHTML = '🟢 RUNNING';
+                statusDiv.className = 'status-indicator status-running';
+                playBtn.innerHTML = '⏸ PAUSE';
+            } else if (state === 'paused') {
+                statusDiv.innerHTML = '🟠 PAUSED';
+                statusDiv.className = 'status-indicator status-paused';
+                playBtn.innerHTML = '▶ RESUME';
+            } else {
+                statusDiv.innerHTML = '🔴 STOPPED';
+                statusDiv.className = 'status-indicator status-stopped';
+                playBtn.innerHTML = '▶ START';
+            }
+        }
+        
+        // Event Listeners
+        document.getElementById('playPauseBtn').addEventListener('click', () => {
+            if (isSimulating) pauseSim();
+            else startSim();
+        });
+        document.getElementById('stopRestartBtn').addEventListener('click', stopSim);
+        document.getElementById('applyParamsBtn').addEventListener('click', () => { fullReset(); startSim(); });
+        document.getElementById('resetCameraBtn').addEventListener('click', resetCamera);
+        
+        // Sliders
+        const alphaSlider = document.getElementById('alphaSlider');
+        const betaSlider = document.getElementById('betaSlider');
+        const deltaSlider = document.getElementById('deltaSlider');
+        const gammaSlider = document.getElementById('gammaSlider');
+        const alphaVal = document.getElementById('alphaVal');
+        const betaVal = document.getElementById('betaVal');
+        const deltaVal = document.getElementById('deltaVal');
+        const gammaVal = document.getElementById('gammaVal');
+        
+        function updateParamDisplays() {
+            alphaVal.innerText = alpha.toFixed(3);
+            betaVal.innerText = beta.toFixed(4);
+            deltaVal.innerText = delta.toFixed(4);
+            gammaVal.innerText = gamma.toFixed(3);
+        }
+        
+        alphaSlider.addEventListener('input', (e) => { alpha = parseFloat(e.target.value); updateParamDisplays(); });
+        betaSlider.addEventListener('input', (e) => { beta = parseFloat(e.target.value); updateParamDisplays(); });
+        deltaSlider.addEventListener('input', (e) => { delta = parseFloat(e.target.value); updateParamDisplays(); });
+        gammaSlider.addEventListener('input', (e) => { gamma = parseFloat(e.target.value); updateParamDisplays(); });
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Initialize
+        renderEquations();
+        fullReset();
+        updateParamDisplays();
+        animate(0);
+    </script>
+</body>
+</html>
