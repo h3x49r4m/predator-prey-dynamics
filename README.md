@@ -63,4 +63,4 @@ You can modify the core parameters using the sliders to observe how parameter ch
 2.  The simulation will start automatically in the default state.
 3.  Experiment with the sliders and observe the changes in the 3D view and the population graph!
 
-Note: The simulation uses physics-informed movement logic to calculate population changes over small time intervals ($\Delta t$).*
+Note: The simulation uses physics-informed movement logic to calculate population changes over small time intervals ($\Delta t$).
